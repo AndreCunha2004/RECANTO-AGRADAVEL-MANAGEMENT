@@ -1,0 +1,46 @@
+# Setup e evidências
+
+Registro do que está configurado, com a evidência e a data. "Configurado" e "testado de verdade" são coisas diferentes.
+
+## Hospedagem
+
+| Item | Estado | Evidência |
+|---|---|---|
+| GitHub Pages (branch main, raiz) | No ar | Acesso e login de André em 25/11/2026 |
+| Workflow `manter-ativo.yml` | Ativo, segunda e quinta | Evita a pausa do plano gratuito |
+| Workflow `verificar.yml` | Criado em 30/11/2026 | Roda em cada push |
+
+## Supabase (bvralcbsvnzioqdqlxwd)
+
+| Item | Estado | Evidência |
+|---|---|---|
+| Tabelas e RLS | Ver `docs/architecture.md` e `supabase/schema.sql` | Testes de acesso (membro, outro usuário, intruso, anônimo) em 25 e 27/11/2026 |
+| Auth | Senha e link por e-mail; Site URL = endereço do Pages; cadastro público desligado | Informado por André; não verificado por ferramenta |
+| Proteção contra senha vazada | Desligada | Aviso do assessor; aceito |
+| Edge Function `avisos` | Publicada (verify_jwt desligado, autenticação no código) | Simulação com data forçada, 401 sem acesso, rodada sem aparelhos em 27/11/2026 |
+| Edge Function `calendario` | Publicada | Sincronização: 16 eventos (9 reservas, 7 bloqueios); exportação e 404 com token errado em 27/11/2026 |
+| pg_cron `avisos-diarios` | `7 11 * * *` (8h07 de Brasília) | Agendado; envio real a um iPhone ainda não observado |
+| pg_cron `calendario-airbnb` | `53 */3 * * *` | Agendado |
+| Link de exportação no Airbnb (reservas por fora) | Pendente de André | — |
+
+## Artefato de backup
+
+"Painel Recanto Agradável" no Claude, privado, atualizado junto com o site (sem login, sem dados pessoais).
+
+## Ambiente de trabalho do Claude
+
+O site é gerado a partir de fontes de trabalho fora do repositório (`/home/claude/build`: app.js, extra.css, body.html e os scripts `repo.py`/`monta.py`), que também montam o artefato com os dados locais. Risco: se alguém editar os arquivos do repositório direto, a próxima geração sobrescreve. Enquanto isso não muda, a regra é: **o repositório publicado é a referência**; antes de gerar de novo, compare e traga para as fontes qualquer mudança feita direto no repositório.
+
+## Validações registradas
+
+| Data | O quê | Resultado |
+|---|---|---|
+| 27/11/2026 | axe-core, 13 seções + folha + gaveta, 2 temas, 390 e 1366 px | 0 violações |
+| 27/11/2026 | html-validate (site e artefato) | 0 erros |
+| 27/11/2026 | Fluxo de lançamento completo (painel de teste) | Todos os passos ok |
+| 30/11/2026 | `node scripts/verificar.mjs` | Sem erros; teste negativo pegou 7 de 7 problemas plantados |
+| 30/11/2026 | Revisão de segurança só leitura | Relatório privado; 1 médio, 3 baixos, 1 hipótese |
+
+## Origem do método
+
+Instruções para agentes, documentos com dono, handoff, separação entre configurado e testado, revisão de segurança e avaliação do agente adaptados do Vibe Coding Toolkit de Matheus Gomes (MIT), revisão 7ef68dd. Next.js, Drizzle, ESLint e as ferramentas de terminal do toolkit não se aplicam a este projeto.
