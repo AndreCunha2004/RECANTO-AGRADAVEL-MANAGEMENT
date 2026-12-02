@@ -670,7 +670,7 @@ PG.dinamica=pg=>{
   const tb=el('tbody');
   linhas.forEach(l=>{const tr=el('tr',{},[el('td',{text:l.n})]);
     l.v.forEach((v,k)=>{const td=el('td',{class:'b',text:fmt(v)});
-      if(v>0&&maximos[k]>0){const w=Math.round(v/maximos[k]*100);td.style.backgroundImage='linear-gradient(to left,#f1eadf '+w+'%,transparent '+w+'%)';}
+      if(v>0&&maximos[k]>0){const w=Math.round(v/maximos[k]*100);td.style.backgroundImage='linear-gradient(to left,var(--areia-2) '+w+'%,transparent '+w+'%)';}
       tr.append(td);});
     tr.append(el('td',{text:l.vr[1]}));tb.append(tr);});
   const vt=variacao(tot[0],tot[1]);
