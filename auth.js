@@ -55,6 +55,12 @@
   }
 
   const nn = v => v == null ? null : Number(v);
+  // leitura padrão de uma linha de reservas_airbnb (usada no carregamento e após importar)
+  function mapResAirbnb(r) {
+    return { id: r.id, horaEntrada: r.hora_entrada || '', horaSaida: r.hora_saida || '', codigo: r.codigo, tipo: r.tipo, status: r.status, hospede: r.hospede, data_reserva: r.data_reserva,
+      entrada: r.entrada, saida: r.saida, noites: r.noites, bruto: Number(r.bruto), taxa: Number(r.taxa), limpeza: Number(r.limpeza),
+      pet: Number(r.pet), liquido: Number(r.liquido), pagamento: r.pagamento, descricao: r.descricao };
+  }
   async function carregaDados() {
     const [m, a, f, c, b] = await Promise.all([
       sb.from('meses').select('ym,bruto,liquido').order('ym'),
@@ -75,9 +81,7 @@
         pdf: { bruto: Number(r.pdf_bruto), taxa: Number(r.pdf_taxa), liquido: Number(r.pdf_liquido) }
       };
     });
-    const reservas = f.data.map(r => ({ id: r.id, horaEntrada: r.hora_entrada || '', horaSaida: r.hora_saida || '', codigo: r.codigo, tipo: r.tipo, status: r.status, hospede: r.hospede, data_reserva: r.data_reserva,
-      entrada: r.entrada, saida: r.saida, noites: r.noites, bruto: Number(r.bruto), taxa: Number(r.taxa), limpeza: Number(r.limpeza),
-      pet: Number(r.pet), liquido: Number(r.liquido), pagamento: r.pagamento, descricao: r.descricao }));
+    const reservas = f.data.map(mapResAirbnb);
     const cfgDb = Object.fromEntries(c.data.map(r => [r.chave, r.valor]));
     // calendário do Airbnb (iCal): bloqueios e reservas; se falhar, o painel abre sem eles
     const bloqueios = b.error ? [] : b.data.map(x => ({ tipo: x.tipo, inicio: x.inicio, fim: x.fim, codigo: x.codigo || '' }));
@@ -210,6 +214,44 @@
     window.DADOS.bloqueios = r.data.map(x => ({ tipo: x.tipo, inicio: x.inicio, fim: x.fim, codigo: x.codigo || '' }));
     window.DADOS.bloqueiosEm = new Date().toISOString();
     return data.airbnb;
+  };
+
+  // importar reservas do CSV do Airbnb: grava por código (acha -> atualiza; senão -> insere),
+  // sem tocar em hora_entrada/hora_saida (digitadas à mão) nem apagar registros antigos.
+  window.recantoImportarAirbnb = async (reservas) => {
+    const res = { inseridas: 0, atualizadas: 0, erros: [] };
+    const limpos = (reservas || []).filter(r => r && typeof r.codigo === 'string' && r.codigo.trim());
+    if (!limpos.length) return res;
+    const codigos = [...new Set(limpos.map(r => r.codigo.trim()))];
+    const idPorCodigo = {};
+    for (let i = 0; i < codigos.length; i += 200) {
+      const { data, error } = await sb.from('reservas_airbnb').select('id,codigo').in('codigo', codigos.slice(i, i + 200));
+      if (error) throw erro(error);
+      data.forEach(x => { if (x.codigo && idPorCodigo[x.codigo] == null) idPorCodigo[x.codigo] = x.id; });
+    }
+    const hoje = new Date().toISOString().slice(0, 10);
+    const campos = r => ({ codigo: r.codigo.trim(), tipo: 'Reserva', hospede: (r.hospede || '').slice(0, 120),
+      data_reserva: r.dataReserva || null, entrada: r.entrada || null, saida: r.saida || null, noites: r.noites || null,
+      bruto: r.bruto, taxa: r.taxa, limpeza: r.limpeza, pet: r.pet, liquido: r.liquido });
+    for (const r of limpos) {
+      try {
+        const base = campos(r), id = idPorCodigo[r.codigo.trim()];
+        if (id != null) { const { error } = await sb.from('reservas_airbnb').update(base).eq('id', id); if (error) throw error; res.atualizadas++; }
+        else { base.status = base.saida && base.saida < hoje ? 'concluida' : 'programada';
+          const { error } = await sb.from('reservas_airbnb').insert(base); if (error) throw error; res.inseridas++; }
+      } catch (e) { res.erros.push({ codigo: r.codigo, motivo: (e && e.message) || 'falha ao gravar' }); }
+    }
+    const f = await sb.from('reservas_airbnb').select('*').order('pagamento');
+    if (!f.error && window.DADOS) window.DADOS.reservas = f.data.map(mapResAirbnb);
+    return res;
+  };
+
+  // export de todos os dados (backup) — só membros, pela RLS. Devolve objeto para virar arquivo no cliente.
+  window.recantoExportarDados = async () => {
+    const nomes = ['meses', 'anos', 'reservas_airbnb', 'custos', 'reservas', 'config', 'bloqueios'];
+    const out = { gerado_em: new Date().toISOString(), projeto: 'recanto-agradavel', tabelas: {} };
+    for (const t of nomes) { const { data, error } = await sb.from(t).select('*'); if (error) throw erro(error); out.tabelas[t] = data; }
+    return out;
   };
 
   window.urlAnexo = async id => {

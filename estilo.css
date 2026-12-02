@@ -510,6 +510,22 @@ button.ini-agora:hover{background:var(--hover)}
 .cal-sync{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .cal-sync p{margin:0;flex:1 1 220px}
 
+/* Importar: backup + CSV do Airbnb */
+.primario{background:var(--marca);color:var(--contra);border-color:var(--marca)}
+.primario:hover{filter:brightness(1.05)}
+.primario:disabled{opacity:.55;cursor:default;filter:none}
+.arq-esconde{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+.arq-linha{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:2px 0 4px}
+.arq-botao{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid var(--areia-3);border-radius:10px;background:var(--fundo);color:var(--tinta);cursor:pointer;min-height:40px}
+.arq-botao:hover{border-color:var(--marca)}
+.imp-area{display:flex;flex-direction:column;gap:10px}
+.imp-area:empty{display:none}
+.imp-ok{color:var(--marca);font-weight:500}
+.imp-erro{color:var(--rosa)}
+.imp-aviso,.imp-erro{margin:0;padding-left:18px}
+.imp-aviso li,.imp-erro li{font-size:14px;margin:3px 0}
+.imp-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+
 /* Entrada (login) */
 .entrada .folha{width:34px;height:34px;display:block;margin:0 0 10px;fill:none;stroke:var(--verde);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .entrada{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--areia-1);padding:20px}
