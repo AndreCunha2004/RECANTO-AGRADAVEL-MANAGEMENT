@@ -27,6 +27,10 @@ Registro do que está configurado, com a evidência e a data. "Configurado" e "t
 
 "Painel Recanto Agradável" no Claude, privado, atualizado junto com o site (sem login, sem dados pessoais).
 
+## Backup mensal dos dados
+
+Tarefa agendada do Claude "Backup mensal do Recanto", todo dia 1 às 20:13 (Brasília), presa ao computador do André. Copia as tabelas do Supabase (sem segredos, sem link de calendário, sem anexos) para a pasta `recanto-backup\dados\` no OneDrive dele — fora do GitHub. O guia da rotina fica no próprio OneDrive. Caminhos de dados pessoais não entram no repositório.
+
 ## Ambiente de trabalho do Claude
 
 O site é gerado a partir de fontes de trabalho fora do repositório (`/home/claude/build`: app.js, extra.css, body.html e os scripts `repo.py`/`monta.py`), que também montam o artefato com os dados locais. Risco: se alguém editar os arquivos do repositório direto, a próxima geração sobrescreve. Enquanto isso não muda, a regra é: **o repositório publicado é a referência**; antes de gerar de novo, compare e traga para as fontes qualquer mudança feita direto no repositório.
