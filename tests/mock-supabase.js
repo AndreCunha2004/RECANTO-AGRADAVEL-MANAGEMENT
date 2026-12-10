@@ -27,25 +27,32 @@
     bloqueios: [{ tipo: 'reserva', inicio: '2026-12-20', fim: '2026-12-27', codigo: 'XXTESTE002', atualizado_em: '2026-12-09T10:00:00Z' },
       { tipo: 'bloqueio', inicio: '2027-01-05', fim: '2027-01-08', codigo: null, atualizado_em: '2026-12-09T10:00:00Z' }],
     custos: [{ id: uuid(), data: '2026-10-15', categoria: 'Limpeza', descricao: 'Faxina de teste', valor: 180, anexo: null, anexo_tipo: '', reserva_ref: null, criado_em: '2026-10-15T12:00:00Z', editado_em: null, criado_por: 'u1' }],
-    reservas: [{ id: uuid(), entrada: '2026-11-05', saida: '2026-11-08', canal: 'Direto', descricao: 'Reserva de teste', valor: 900, anexo: null, anexo_tipo: '', hospede: 'Ciclano Teste', hora_entrada: null, hora_saida: null, hospedes: 4, pets: 0, contato: '', criado_em: '2026-11-01T12:00:00Z', editado_em: null, criado_por: 'u1' }],
+    adicionais: [{ id: uuid(), reserva_ref: 'fora:fora-teste-1', data: '2026-11-05', tipo: 'Pet', descricao: 'Pet fictício', valor: 50, criado_em: '2026-11-05T12:00:00Z', editado_em: null, criado_por: 'u1' }],
+    reservas: [{ id: 'fora-teste-1', entrada: '2026-11-05', saida: '2026-11-08', canal: 'Direto', descricao: 'Reserva de teste', valor: 900, anexo: null, anexo_tipo: '', hospede: 'Ciclano Teste', hora_entrada: null, hora_saida: null, hospedes: 4, pets: 0, contato: '', criado_em: '2026-11-01T12:00:00Z', editado_em: null, criado_por: 'u1' }],
     preferencias: [],
     inscricoes_push: []
   };
   window.__MOCKDB = db;
   // restrições do banco real (supabase/schema.sql) que a importação precisa respeitar
   const DEFAULTS = { reservas_airbnb: { noites: 0, bruto: 0, taxa: 0, limpeza: 0, pet: 0 } };
-  const NOT_NULL = { reservas_airbnb: ['tipo', 'status', 'noites', 'bruto', 'taxa', 'limpeza', 'pet', 'liquido', 'pagamento'] };
-  const CHECK = { reservas_airbnb: { tipo: ['reserva', 'resolucao', 'credito', 'ajuste'], status: ['concluida', 'programada'] } };
+  const NOT_NULL = { reservas_airbnb: ['tipo', 'status', 'noites', 'bruto', 'taxa', 'limpeza', 'pet', 'liquido', 'pagamento'],
+    adicionais: ['reserva_ref', 'data', 'tipo', 'valor'] };
+  const CHECK = { reservas_airbnb: { tipo: ['reserva', 'resolucao', 'credito', 'ajuste'], status: ['concluida', 'programada'] },
+    adicionais: { tipo: ['Pessoa extra', 'Pet', 'Outro'] } };
+  // para simular tabela que ainda não existe no banco: window.__MOCK_SEM_TABELAS = ['adicionais'] (antes de carregar a página)
+  const semTabela = t => (window.__MOCK_SEM_TABELAS || []).includes(t);
   function viola(tabela, r) {
     for (const c of NOT_NULL[tabela] || []) if (r[c] == null) return { code: '23502', message: 'null value in column "' + c + '" violates not-null constraint' };
     for (const [c, ok] of Object.entries(CHECK[tabela] || {})) if (!ok.includes(r[c])) return { code: '23514', message: 'new row violates check constraint on "' + c + '"' };
     return null;
   }
   const log = window.__MOCKLOG = [];
+  const ouvintes = {};
   function query(tabela) {
     const st = { op: 'select', filtros: [], ordem: null, payload: null, single: false };
     const exec = () => {
       log.push({ tabela, op: st.op, payload: st.payload });
+      if (semTabela(tabela)) return { data: null, error: { code: '42P01', message: 'relation "public.' + tabela + '" does not exist' } };
       const linhas = db[tabela] || (db[tabela] = []);
       const passa = r => st.filtros.every(f => f(r));
       if (st.op === 'insert') {
@@ -74,7 +81,13 @@
       delete() { st.op = 'delete'; return b; },
       upsert(p, o) { st.op = 'upsert'; st.payload = p; st.onConflict = o && o.onConflict; return b; },
       maybeSingle() { st.single = true; return b; }, single() { st.single = true; return b; },
-      then(ok, falha) { return Promise.resolve().then(exec).then(ok, falha); }
+      then(ok, falha) {
+        return Promise.resolve().then(exec).then(r => {
+          // imita o tempo real: avisa quem escuta a tabela depois de gravar
+          if (st.op !== 'select' && !r.error) setTimeout(() => (ouvintes[tabela] || []).forEach(f => f()), 30);
+          return r;
+        }).then(ok, falha);
+      }
     };
     return b;
   }
@@ -87,7 +100,7 @@
           signInWithPassword: async () => ({ error: null }), signInWithOtp: async () => ({ error: null }), signOut: async () => ({ error: null })
         },
         from: query,
-        channel() { const c = { on() { return c; }, subscribe() { return c; } }; return c; },
+        channel() { const c = { on(_e, filtro, f) { if (filtro && filtro.table && typeof f === 'function') (ouvintes[filtro.table] ||= []).push(f); return c; }, subscribe() { return c; } }; return c; },
         storage: { from() { return { upload: async () => ({ error: null }), remove: async () => ({ error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'data:,' }, error: null }) }; } },
         functions: { invoke: async () => ({ data: { airbnb: { ok: true } }, error: null }) }
       };

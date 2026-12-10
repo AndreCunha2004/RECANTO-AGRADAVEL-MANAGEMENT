@@ -58,6 +58,19 @@ function normalizaReserva(id,d){
     descricao:typeof d.descricao==='string'?d.descricao.slice(0,200):'',valor:r2(v),anexo:idOk(d.anexo)?d.anexo:null,anexoTipo:typeof d.anexoTipo==='string'?d.anexoTipo:'',
     hospede:txt(d.hospede,120).trim(),horaEntrada:horaOk(d.horaEntrada),horaSaida:horaOk(d.horaSaida),hospedes:inteiro(d.hospedes,1,30),pets:inteiro(d.pets,0,10),contato:txt(d.contato,120)};
 }
+/* adicionais: receita cobrada à parte e ligada a uma reserva (pessoa extra, pet, outro).
+   adicionaisOk só fica true se a tabela existir no banco; sem ela, as telas escondem os adicionais. */
+const TIPOS_ADICIONAL=['Pessoa extra','Pet','Outro'];
+let adicionais=[], adicionaisOk=false;
+function normalizaAdicional(id,d){
+  if(!d||typeof d.data!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.data))return null;
+  const v=Number(d.valor), ref=refOk(d.reservaRef);if(!(v>0)||!isFinite(v)||!ref)return null;
+  return {id,data:d.data,tipo:TIPOS_ADICIONAL.includes(d.tipo)?d.tipo:'Outro',descricao:typeof d.descricao==='string'?d.descricao.slice(0,200):'',valor:r2(v),reservaRef:ref};
+}
+const adicionaisDaReserva=r=>adicionais.filter(a=>a.reservaRef===r.ref);
+// adicional conta no mês de entrada da reserva (como a reserva por fora); se a reserva não for achada, no mês da data lançada
+function mesDoAdicional(a,todas){const r=(todas||todasReservas()).find(x=>x.ref===a.reservaRef);return (r?r.entrada:a.data).slice(0,7);}
+function adicionaisNoPeriodo(){const todas=todasReservas();return adicionais.filter(a=>{const m=mesDoAdicional(a,todas);return m>=de&&m<=ate;});}
 /* todas as reservas num formato só: Airbnb (da carga) e por fora (lançadas aqui) */
 function todasReservas(){
   const a=RES.filter(r=>r.tipo==='reserva'&&r.entrada&&r.saida).map(r=>({ref:'airbnb:'+(r.codigo||r.id||r.entrada),origem:'airbnb',canal:'Airbnb',
@@ -82,7 +95,7 @@ function repintaCustos(){ if(pagina==='resultado'&&pintaCustos)pintaCustos(); }
 // lançamento novo, editado ou excluído (por qualquer um dos três): atualiza a tela aberta
 function mudouLancamentos(){
   if(pagina==='resultado'&&pintaCustos)pintaCustos();
-  else if(pagina==='reservas'||pagina==='calendario'){const y=scrollY;render();scrollTo(0,y);}
+  else if(pagina==='reservas'||pagina==='calendario'||pagina==='taxas'){const y=scrollY;render();scrollTo(0,y);}
   repintaNotif();
 }
 function iniciaCustos(){
@@ -96,6 +109,7 @@ function iniciaCustos(){
       db.collection('custos').onSnapshot(snap=>{clearTimeout(limite);
         custos=snap.docs.map(d=>normalizaCusto(d.id,d.data())).filter(Boolean);custoEstado='pronto';mudouLancamentos();},falha);
       db.collection('reservas').onSnapshot(snap=>{reservasFora=snap.docs.map(d=>normalizaReserva(d.id,d.data())).filter(Boolean);mudouLancamentos();},()=>{});
+      db.collection('adicionais').onSnapshot(snap=>{adicionais=snap.docs.map(d=>normalizaAdicional(d.id,d.data())).filter(Boolean);adicionaisOk=true;mudouLancamentos();},()=>{adicionaisOk=false;adicionais=[];});
     }).catch(falha);
     window.claude.use('assets').then(a=>{cap.assets=a||null;repintaCustos();}).catch(()=>{});
   }catch(e){falha();}

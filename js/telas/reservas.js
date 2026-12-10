@@ -40,10 +40,14 @@ PG.reservas=pg=>{
           c.hospedes!=null?linha('Pessoas',num(c.hospedes)):null,c.pets?linha('Pets',num(c.pets)):null,c.contato?linha('Contato',c.contato):null,
           c.descricao?el('p',{class:'obs',text:c.descricao}):null);}
       linhasDet.splice(1,0,linha('Check-in',r.horaEntrada||'—',null,dataBR(r.entrada)),linha('Check-out',r.horaSaida||'—',null,dataBR(r.saida)));
-      if(cv.length){linhasDet.push(...cv.map(c=>linha(c.categoria+(c.descricao?' · '+c.descricao:''),'-'+brl(c.valor),COR.desce,dataBR(c.data))),
-        el('div',{class:'linha total-g'},[el('span',{class:'n',text:'Recebido menos custos'}),el('span',{text:brl(r2(r.valor-totC))})]));}
+      const av=adicionaisDaReserva(r), totA=r2(av.reduce((s,a)=>s+a.valor,0));
+      // adicionais: receita à parte (pessoa extra, pet); editar e excluir ficam em Custos e lucro, como os custos
+      linhasDet.push(...av.map(a=>linha('Adicional · '+a.tipo+(a.descricao?' · '+a.descricao:''),'+'+brl(a.valor),COR.sobe,dataBR(a.data))));
+      if(cv.length)linhasDet.push(...cv.map(c=>linha(c.categoria+(c.descricao?' · '+c.descricao:''),'-'+brl(c.valor),COR.desce,dataBR(c.data))));
+      if(cv.length||av.length)linhasDet.push(el('div',{class:'linha total-g'},[el('span',{class:'n',text:av.length&&cv.length?'Recebido + adicionais − custos':av.length?'Recebido + adicionais':'Recebido menos custos'}),el('span',{text:brl(r2(r.valor+totA-totC))})]));
       const acoes=el('div',{class:'acoes-res'});
       const lc=el('button',{type:'button',text:'Lançar custo desta reserva'});lc.addEventListener('click',()=>abreLancamento({tipo:'custo',reservaRef:r.ref,data:r.saida<=HOJE?r.saida:HOJE}));acoes.append(lc);
+      if(adicionaisOk){const la=el('button',{type:'button',text:'Lançar adicional (pessoa extra, pet)'});la.addEventListener('click',()=>abreLancamento({tipo:'adicional',reservaRef:r.ref}));acoes.append(la);}
       if(r.origem==='fora'){const ed=el('button',{type:'button',text:'Editar reserva'});ed.addEventListener('click',()=>abreLancamento({editar:{col:'reservas',item:r.base}}));acoes.append(ed);}
       else if(window.recantoHorarioAirbnb&&r.base.id){const hb=el('button',{type:'button',text:'Horários de check-in e check-out'});hb.addEventListener('click',()=>editaHorarios(r,det));acoes.append(hb);}
       const det=el('div',{class:'linhas'},linhasDet.filter(Boolean).concat([acoes]));

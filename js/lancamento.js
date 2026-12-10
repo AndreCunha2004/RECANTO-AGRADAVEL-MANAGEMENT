@@ -27,11 +27,12 @@ function abreLancamento(opc){
   opc=opc||{};
   if(custoEstado!=='pronto'||!cap.db){toast(custoEstado==='indisponivel'?'Os lançamentos não estão disponíveis nesta visualização.':'Os lançamentos ainda estão carregando. Tente de novo em instantes.');return;}
   fechaLancamento(true);
-  const ed=opc.editar||null;let tipo=ed?(ed.col==='custos'?'custo':'reserva'):(opc.tipo||tipoLanc);
+  const ed=opc.editar||null;let tipo=ed?({custos:'custo',reservas:'reserva',adicionais:'adicional'}[ed.col]||'reserva'):(opc.tipo||tipoLanc);
+  if(tipo==='adicional'&&!adicionaisOk)tipo='custo';
   const volta=document.activeElement;
   const veu=el('div',{class:'veu-folha'});
   const folha=el('div',{class:'folha',role:'dialog','aria-modal':'true','aria-labelledby':'folhaTit'});
-  const tit=el('h2',{id:'folhaTit',tabindex:'-1',text:ed?(tipo==='custo'?'Editar custo':'Editar reserva'):'Novo lançamento'});
+  const tit=el('h2',{id:'folhaTit',tabindex:'-1',text:ed?({custo:'Editar custo',reserva:'Editar reserva',adicional:'Editar adicional'}[tipo]):'Novo lançamento'});
   const fechar=el('button',{type:'button',class:'notif-x','aria-label':'Fechar sem salvar'},[icone('<path d="M6 6l12 12M18 6L6 18"/>')]);
   const corpo=el('div',{class:'folha-corpo'});
   folha.append(el('div',{class:'folha-cab'},[tit,fechar]),corpo);
@@ -54,21 +55,46 @@ function fechaLancamento(silencioso){
 }
 
 function formLancamento(tipo,ed,opc,trocaTipo){
-  const ehCusto=tipo==='custo', item=ed?ed.item:null;
+  const ehCusto=tipo==='custo', ehAdic=tipo==='adicional', item=ed?ed.item:null;
   const partes=[];
-  if(!ed)partes.push(seg([['custo','Custo'],['reserva','Reserva']],tipo,trocaTipo,'Tipo de lançamento'));
+  if(!ed)partes.push(seg([['custo','Custo'],['reserva','Reserva']].concat(adicionaisOk?[['adicional','Adicional']]:[]),tipo,trocaTipo,'Tipo de lançamento'));
   const aviso=el('p',{class:'aviso',role:'alert'}), avisoSuave=el('p',{class:'aviso-suave',role:'status'});
-  const salvar=el('button',{type:'submit',class:'principal',text:ed?'Salvar alterações':(ehCusto?'Salvar custo':'Salvar reserva')});
+  const rotSalvar=ed?'Salvar alterações':({custo:'Salvar custo',reserva:'Salvar reserva',adicional:'Salvar adicional'}[tipo]);
+  const salvar=el('button',{type:'submit',class:'principal',text:rotSalvar});
   // comprovante
   const fFoto=el('input',{type:'file',id:'lFoto',class:'oculto',accept:'image/png,image/jpeg,image/webp,application/pdf',tabindex:'-1','aria-label':'Foto ou comprovante'});
   const nomeArq=el('span',{class:'suave',text:item&&item.anexo?'Comprovante já anexado':'Nenhum arquivo'}), btnArq=el('button',{type:'button',text:item&&item.anexo?'Trocar arquivo':'Escolher arquivo'});
   btnArq.addEventListener('click',()=>fFoto.click());
   fFoto.addEventListener('change',()=>{nomeArq.textContent=fFoto.files&&fFoto.files[0]?fFoto.files[0].name:'Nenhum arquivo';});
   const campoFoto=el('div',{class:'campo larga anexo'},[el('span',{class:'rot-campo',text:'Foto ou comprovante'}),el('div',{class:'arq'},[btnArq,nomeArq,fFoto])]);
-  campoFoto.hidden=!cap.assets;
+  campoFoto.hidden=!cap.assets||ehAdic; // adicional não tem anexo (a tabela não guarda)
   let campos=[], coleta=null;
 
-  if(ehCusto){
+  if(ehAdic){
+    // receita à parte ligada a uma reserva: a reserva é obrigatória
+    const fValor=el('input',{type:'text',id:'lValor',inputmode:'decimal',placeholder:'0,00',autocomplete:'off',required:''});
+    const fData=el('input',{type:'date',id:'lData',required:''});
+    const fDesc=el('input',{type:'text',id:'lDesc',maxlength:'200',autocomplete:'off',placeholder:'ex.: 2 pessoas a mais, Pix na chegada'});
+    const fRes=el('select',{id:'lRes',required:''});
+    const todas=todasReservas(), refIni=item?item.reservaRef:(opc.reservaRef||'');
+    const L=todas.slice().sort((x,y)=>Math.abs(diasEntre(HOJE,x.entrada))-Math.abs(diasEntre(HOJE,y.entrada))).slice(0,20);
+    if(refIni&&!L.some(r=>r.ref===refIni)){const r=todas.find(x=>x.ref===refIni);if(r)L.unshift(r);}
+    fRes.replaceChildren(el('option',{value:'',text:'Escolha a reserva'}),...L.map(r=>el('option',{value:r.ref,text:nomeRes(r)+' · '+DIA_MES(r.entrada)+' a '+DIA_MES(r.saida)+(r.origem==='fora'?' · por fora':' · Airbnb')})));
+    fRes.value=refIni;
+    const dataDaRes=()=>{const r=todas.find(x=>x.ref===fRes.value);return r?(r.entrada<=HOJE?r.entrada:HOJE):HOJE;};
+    fValor.value=item?valorBR(item.valor):'';fData.value=item?item.data:(opc.data||dataDaRes());fDesc.value=item?item.descricao:'';
+    let tocouData=!!item;fData.addEventListener('change',()=>{tocouData=true;});
+    fRes.addEventListener('change',()=>{if(!tocouData)fData.value=dataDaRes();});
+    const tp=escolhas(TIPOS_ADICIONAL,item?item.tipo:(opc.tipoAdicional||''),'Tipo de adicional');
+    campos=[campoF('Reserva',fRes,'larga',true),grupoF('Tipo de adicional',tp.el,'larga',true),campoF('Valor recebido (R$)',fValor,'',true),campoF('Data',fData,'',true),
+      campoF('Descrição',fDesc,'larga')];
+    coleta=()=>{const v=leValorBR(fValor),dt=/^\d{4}-\d{2}-\d{2}$/;
+      if(!fRes.value)return {erro:'Escolha a reserva.',foco:fRes};
+      if(!tp.valor())return {erro:'Escolha o tipo de adicional.',foco:tp.el.querySelector('button')};
+      if(!(v>0))return {erro:'Informe um valor maior que zero.',foco:fValor};
+      if(!dt.test(fData.value))return {erro:'Informe a data.',foco:fData};
+      return {dados:{reservaRef:fRes.value,tipo:tp.valor(),valor:v,data:fData.value,descricao:fDesc.value.trim().slice(0,200)},col:'adicionais'};};
+  }else if(ehCusto){
     const fValor=el('input',{type:'text',id:'lValor',inputmode:'decimal',placeholder:'0,00',autocomplete:'off',required:''});
     const fData=el('input',{type:'date',id:'lData',required:''});
     fValor.value=item?valorBR(item.valor):'';fData.value=item?item.data:(opc.data||hojeLocal());
@@ -133,13 +159,13 @@ function formLancamento(tipo,ed,opc,trocaTipo){
   }
 
   const rodape=[aviso,avisoSuave,salvar];
-  if(ed){const exc=el('button',{type:'button',class:'perigo',text:ehCusto?'Excluir custo':'Excluir reserva'});
+  if(ed){const exc=el('button',{type:'button',class:'perigo',text:ehAdic?'Excluir adicional':ehCusto?'Excluir custo':'Excluir reserva'});
     exc.addEventListener('click',()=>{const sim=el('button',{type:'button',class:'perigo',text:'Sim, excluir'}),nao=el('button',{type:'button',text:'Cancelar'});
-      const caixa=el('div',{class:'confirma',role:'alert'},[el('span',{text:'Excluir '+(ehCusto?item.categoria+' de '+brl(item.valor):'a reserva de '+(item.hospede||DIA_MES(item.entrada)))+'? Não dá para desfazer.'}),sim,nao]);
+      const caixa=el('div',{class:'confirma',role:'alert'},[el('span',{text:'Excluir '+(ehAdic?'o adicional ('+item.tipo+') de '+brl(item.valor):ehCusto?item.categoria+' de '+brl(item.valor):'a reserva de '+(item.hospede||DIA_MES(item.entrada)))+'? Não dá para desfazer.'}),sim,nao]);
       exc.replaceWith(caixa);nao.focus();nao.addEventListener('click',()=>{caixa.replaceWith(exc);exc.focus();});
       sim.addEventListener('click',async()=>{sim.disabled=true;nao.disabled=true;
         try{await cap.db.doc(ed.col+'/'+item.id).delete();if(item.anexo&&cap.assets)cap.assets.delete(item.anexo).catch(()=>{});
-          fechaLancamento();toast(ehCusto?'Custo excluído.':'Reserva excluída.');}
+          fechaLancamento();toast(ehAdic?'Adicional excluído.':ehCusto?'Custo excluído.':'Reserva excluída.');}
         catch(err){aviso.textContent=textoErro(err);sim.disabled=false;nao.disabled=false;}});});
     rodape.push(exc);}
   const form=el('form',{class:'form folha-form',novalidate:''},campos.concat([el('div',{class:'larga folha-rodape'},rodape)]));
@@ -151,12 +177,12 @@ function formLancamento(tipo,ed,opc,trocaTipo){
       if(f&&cap.assets){if(!['image/png','image/jpeg','image/webp','application/pdf'].includes(f.type))throw {code:'unsupported_type'};
         if(f.size>20*1024*1024)throw {code:'too_large'};const up=await cap.assets.upload(f);
         if(anexo)cap.assets.delete(anexo).catch(()=>{});anexo=up.id;anexoTipo=up.contentType||f.type||'';}
-      const dados=Object.assign(r.dados,{anexo,anexoTipo});
+      const dados=ehAdic?r.dados:Object.assign(r.dados,{anexo,anexoTipo});
       if(ed){dados.editadoEm=new Date().toISOString();await cap.db.doc(r.col+'/'+item.id).update(dados);}
       else{dados.criadoEm=new Date().toISOString();await cap.db.collection(r.col).add(dados);}
       fechaLancamento();
-      toast(ed?'Alterações salvas.':ehCusto?'Custo de '+brl(dados.valor)+' salvo.':'Reserva de '+dados.hospede+' salva.');
-    }catch(err){aviso.textContent=textoErro(err);salvar.disabled=false;salvar.textContent=ed?'Salvar alterações':(ehCusto?'Salvar custo':'Salvar reserva');}
+      toast(ed?'Alterações salvas.':ehAdic?'Adicional de '+brl(dados.valor)+' salvo.':ehCusto?'Custo de '+brl(dados.valor)+' salvo.':'Reserva de '+dados.hospede+' salva.');
+    }catch(err){aviso.textContent=textoErro(err);salvar.disabled=false;salvar.textContent=rotSalvar;}
   });
   partes.push(form);return partes;
 }

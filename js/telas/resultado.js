@@ -8,14 +8,15 @@ PG.resultado=pg=>{
   pg.append(cForm,cartao('Do bruto ao lucro',[cascata]),situacao,cCat,cLista);
 
   pintaCustos=()=>{
-    const t=soma(listaMeses(de,ate)), itensC=custosNoPeriodo(), itensR=reservasNoPeriodo();
-    const totC=r2(itensC.reduce((s,c)=>s+c.valor,0)), totR=r2(itensR.reduce((s,c)=>s+c.valor,0));
-    const base=Math.max(t.bruto,t.liquido+totR,totC,1);
+    const t=soma(listaMeses(de,ate)), itensC=custosNoPeriodo(), itensR=reservasNoPeriodo(), itensA=adicionaisNoPeriodo();
+    const totC=r2(itensC.reduce((s,c)=>s+c.valor,0)), totR=r2(itensR.reduce((s,c)=>s+c.valor,0)), totA=r2(itensA.reduce((s,a)=>s+a.valor,0));
+    const base=Math.max(t.bruto,t.liquido+totR+totA,totC,1);
     const faixa=(nome,v,cor,ini)=>el('div',{class:'casc'},[el('span',{text:nome}),el('div',{class:'trilho'},el('i',{style:'left:'+Math.max(0,ini)/base*100+'%;width:'+Math.max(0,v)/base*100+'%;background:'+cor})),el('span',{class:'val',text:brl(v)})]);
     const vazio=(nome,txt)=>el('div',{class:'casc'},[el('span',{text:nome}),el('div',{class:'trilho breve'}),el('span',{class:'val suave',text:txt})]);
-    const pronto=custoEstado==='pronto', tem=pronto&&itensC.length>0, entra=r2(t.liquido+totR), lucro=r2(entra-totC);
+    const pronto=custoEstado==='pronto', tem=pronto&&itensC.length>0, entra=r2(t.liquido+totR+totA), lucro=r2(entra-totC);
     cascata.replaceChildren(...[faixa('Bruta',t.bruto,COR.apagado,0),faixa('Taxa Airbnb',t.taxa,COR.taxa,t.liquido),faixa('Líquida',t.liquido,COR.liquido,0),
       itensR.length?faixa('Por fora',totR,COR.fora,t.liquido):null,
+      itensA.length?faixa('Adicionais',totA,COR.fora,r2(t.liquido+totR)):null,
       tem?faixa('Custos',totC,COR.desce,Math.max(0,entra-totC)):vazio('Custos',pronto?'sem lançamentos':'—'),
       tem?faixa('Lucro',lucro,COR.anos[1],0):vazio('Lucro','—')].filter(Boolean));
     situacao.textContent=custoEstado==='carregando'?'Carregando os lançamentos…':custoEstado==='indisponivel'?'O registro de lançamentos não está disponível nesta visualização.':'';
@@ -29,6 +30,7 @@ PG.resultado=pg=>{
     const todas=todasReservas(), daRes=ref=>{const r=ref&&todas.find(x=>x.ref===ref);return r?'Reserva de '+nomeRes(r):'';};
     const itens=itensC.map(c=>({col:'custos',id:c.id,obj:c,quando:c.data,titulo:c.categoria,sub:[c.descricao,daRes(c.reservaRef)].filter(Boolean).join(' · '),valor:brl(c.valor),anexo:c.anexo,anexoTipo:c.anexoTipo}))
       .concat(itensR.map(c=>({col:'reservas',id:c.id,obj:c,quando:c.entrada,titulo:c.hospede?'Reserva: '+c.hospede:'Reserva por fora',sub:[c.canal,DIA_MES(c.entrada)+' a '+DIA_MES(c.saida),c.noites+(c.noites===1?' noite':' noites'),c.descricao].filter(Boolean).join(' · '),valor:'+ '+brl(c.valor),anexo:c.anexo,anexoTipo:c.anexoTipo})))
+      .concat(itensA.map(a=>({col:'adicionais',id:a.id,obj:a,quando:a.data,titulo:'Adicional: '+a.tipo,sub:[daRes(a.reservaRef),a.descricao].filter(Boolean).join(' · '),valor:'+ '+brl(a.valor),anexo:null,anexoTipo:''})))
       .sort((x,y)=>y.quando.localeCompare(x.quando));
     if(!itens.length){lista.replaceChildren(el('p',{class:'suave',text:'Nenhum lançamento neste período.'}));return;}
     lista.replaceChildren(...itens.map(c=>{

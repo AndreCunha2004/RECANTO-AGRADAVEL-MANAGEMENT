@@ -96,6 +96,9 @@
       reservaRef: 'reserva_ref', criadoEm: 'criado_em', editadoEm: 'editado_em' },
     reservas: { entrada: 'entrada', saida: 'saida', canal: 'canal', descricao: 'descricao', valor: 'valor', anexo: 'anexo', anexoTipo: 'anexo_tipo',
       hospede: 'hospede', horaEntrada: 'hora_entrada', horaSaida: 'hora_saida', hospedes: 'hospedes', pets: 'pets', contato: 'contato',
+      criadoEm: 'criado_em', editadoEm: 'editado_em' },
+    // receita à parte ligada a uma reserva (pessoa extra, pet, outro); tabela em supabase/pendente-2026-12-10-adicionais.sql
+    adicionais: { reservaRef: 'reserva_ref', data: 'data', tipo: 'tipo', descricao: 'descricao', valor: 'valor',
       criadoEm: 'criado_em', editadoEm: 'editado_em' }
   };
   function paraLinha(tabela, d) {
@@ -264,9 +267,14 @@
 
   // export de todos os dados (backup) — só membros, pela RLS. Devolve objeto para virar arquivo no cliente.
   window.recantoExportarDados = async () => {
-    const nomes = ['meses', 'anos', 'reservas_airbnb', 'custos', 'reservas', 'config', 'bloqueios'];
+    const nomes = ['meses', 'anos', 'reservas_airbnb', 'custos', 'reservas', 'config', 'bloqueios', 'adicionais'];
+    const opcionais = ['adicionais']; // pode ainda não existir no banco: fica de fora sem derrubar o backup
     const out = { gerado_em: new Date().toISOString(), projeto: 'recanto-agradavel', tabelas: {} };
-    for (const t of nomes) { const { data, error } = await sb.from(t).select('*'); if (error) throw erro(error); out.tabelas[t] = data; }
+    for (const t of nomes) {
+      const { data, error } = await sb.from(t).select('*');
+      if (error) { if (opcionais.includes(t)) continue; throw erro(error); }
+      out.tabelas[t] = data;
+    }
     return out;
   };
 
