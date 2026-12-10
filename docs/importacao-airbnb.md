@@ -100,6 +100,18 @@ Não é preciso. Ao confirmar, o painel recalcula sozinho (Reservas, Ocupação,
 Calendário) a partir do que foi gravado. O único "botão que age e devolve resposta"
 é o próprio diagnóstico da importação.
 
+## 5b. Regras de gravação (corrigidas em 10/12/2026)
+
+Testado com `tests/airbnb-exemplo.csv` (fictício) e o Supabase simulado de `tests/mock-supabase.js`,
+que imita as restrições da tabela. Antes da correção, **toda** reserva falhava ao gravar.
+
+- `tipo` grava `reserva` (minúsculo, como a restrição do banco e as telas esperam).
+- Campos numéricos vazios no CSV (ex.: sem taxa de pet) gravam `0`, porque as colunas são `not null`.
+- `pagamento` (obrigatório) vem da coluna `Data` do CSV; sem ela, usa a data de entrada. Só é gravado em
+  reserva **nova**: numa reserva que já existe, status e data de pagamento não mudam.
+- Não grava (e lista no diagnóstico): datas ilegíveis, sem valor líquido, código repetido no mesmo arquivo.
+- Depois de gravar, as outras telas (Reservas, Ganhos, Calendário) já mostram o que entrou, sem recarregar.
+
 ## 6. Ordem de execução
 
 1. [feito] Mapear CSV. 2. [feito] Parser robusto + testado nos arquivos reais.

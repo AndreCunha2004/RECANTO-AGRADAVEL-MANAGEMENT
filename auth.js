@@ -218,9 +218,21 @@
 
   // importar reservas do CSV do Airbnb: grava por código (acha -> atualiza; senão -> insere),
   // sem tocar em hora_entrada/hora_saida (digitadas à mão) nem apagar registros antigos.
+  // Respeita as restrições da tabela (schema.sql): tipo em minúsculas, valores numéricos não nulos (0 quando o CSV
+  // vem vazio, ex.: sem taxa de pet), pagamento obrigatório. Linhas sem datas ou sem líquido não são gravadas.
   window.recantoImportarAirbnb = async (reservas) => {
     const res = { inseridas: 0, atualizadas: 0, erros: [] };
-    const limpos = (reservas || []).filter(r => r && typeof r.codigo === 'string' && r.codigo.trim());
+    const dt = /^\d{4}-\d{2}-\d{2}$/;
+    const comCodigo = (reservas || []).filter(r => r && typeof r.codigo === 'string' && r.codigo.trim());
+    const vezes = {};
+    comCodigo.forEach(r => { const c = r.codigo.trim(); vezes[c] = (vezes[c] || 0) + 1; });
+    const limpos = comCodigo.filter(r => {
+      const c = r.codigo.trim();
+      if (vezes[c] > 1) { res.erros.push({ codigo: c, motivo: 'código repetido no arquivo; não gravado, confira no Airbnb' }); return false; }
+      if (!dt.test(r.entrada || '') || !dt.test(r.saida || '')) { res.erros.push({ codigo: c, motivo: 'datas ilegíveis; não gravada' }); return false; }
+      if (typeof r.liquido !== 'number' || !isFinite(r.liquido)) { res.erros.push({ codigo: c, motivo: 'sem valor líquido; não gravada' }); return false; }
+      return true;
+    });
     if (!limpos.length) return res;
     const codigos = [...new Set(limpos.map(r => r.codigo.trim()))];
     const idPorCodigo = {};
@@ -230,14 +242,18 @@
       data.forEach(x => { if (x.codigo && idPorCodigo[x.codigo] == null) idPorCodigo[x.codigo] = x.id; });
     }
     const hoje = new Date().toISOString().slice(0, 10);
-    const campos = r => ({ codigo: r.codigo.trim(), tipo: 'Reserva', hospede: (r.hospede || '').slice(0, 120),
-      data_reserva: r.dataReserva || null, entrada: r.entrada || null, saida: r.saida || null, noites: r.noites || null,
-      bruto: r.bruto, taxa: r.taxa, limpeza: r.limpeza, pet: r.pet, liquido: r.liquido });
+    const n0 = v => typeof v === 'number' && isFinite(v) ? v : 0;
+    const campos = r => ({ codigo: r.codigo.trim(), tipo: 'reserva', hospede: (r.hospede || '').slice(0, 120),
+      data_reserva: r.dataReserva || null, entrada: r.entrada, saida: r.saida, noites: n0(r.noites),
+      bruto: n0(r.bruto), taxa: n0(r.taxa), limpeza: n0(r.limpeza), pet: n0(r.pet), liquido: r.liquido });
     for (const r of limpos) {
       try {
         const base = campos(r), id = idPorCodigo[r.codigo.trim()];
+        // reserva que já existe: atualiza valores e datas, mas não mexe em status nem na data de pagamento já gravados
         if (id != null) { const { error } = await sb.from('reservas_airbnb').update(base).eq('id', id); if (error) throw error; res.atualizadas++; }
-        else { base.status = base.saida && base.saida < hoje ? 'concluida' : 'programada';
+        else { base.status = base.saida < hoje ? 'concluida' : 'programada';
+          // pagamento: coluna "Data" do CSV; sem ela, a data de entrada (o Airbnb repassa logo após o check-in)
+          base.pagamento = dt.test(r.pagamento || '') ? r.pagamento : base.entrada;
           const { error } = await sb.from('reservas_airbnb').insert(base); if (error) throw error; res.inseridas++; }
       } catch (e) { res.erros.push({ codigo: r.codigo, motivo: (e && e.message) || 'falha ao gravar' }); }
     }

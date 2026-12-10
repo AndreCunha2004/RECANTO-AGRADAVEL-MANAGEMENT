@@ -6,6 +6,7 @@
 |---|---|---|
 | `node scripts/verificar.mjs` | Sintaxe dos scripts, JSON, CSP sem inline/eval, referências locais do `index.html`, ausência de segredos e dados pessoais (tokens, códigos de reserva, telefones, e-mails) | Antes de todo commit; roda no GitHub Actions (`verificar.yml`) em cada push |
 | Navegador local (`python3 -m http.server 8777`) | Tela de login, CSP sem erro no console, service worker registrado | Mudança em `index.html`, `auth.js`, `sw.js` |
+| Navegador local com Supabase simulado (`node tests/servidor.mjs . 8731`; no Playwright, responder `vendor/supabase.js` com `tests/mock-supabase.js` e abortar tudo fora de 127.0.0.1) | Todas as telas abrem sem erro no console, lançamentos, importação do `tests/airbnb-exemplo.csv` e backup, só com dados fictícios | Mudança em `js/` ou no fluxo de importação |
 | Login real com um dos 3 e-mails | Carga dos dados, RLS, lançamentos | Mudança em `auth.js`, banco ou fluxo de lançamento |
 
 Não disponíveis neste repositório: lint, testes unitários e testes de interface automatizados. As checagens de acessibilidade (axe-core), HTML (html-validate) e fluxos de clique rodam no ambiente de trabalho do Claude e ficam registradas em `docs/setup.md` com a data. Não diga que passaram se não rodaram na sessão.

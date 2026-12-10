@@ -42,7 +42,7 @@ function analisaCsvAirbnb(texto){
       [ent,sai,dr,bruto,taxa,limp,pet,liq].forEach(x=>{if(x.aviso)avisos.push({linha:i+1,cod,aviso:x.aviso});});
       if(moeda&&moeda!=='BRL')avisos.push({linha:i+1,cod,aviso:'moeda '+moeda+' (fora do total em reais)'});
       if(bruto.v!=null&&taxa.v!=null&&liq.v!=null){const esp=r2(bruto.v-taxa.v);if(Math.abs(esp-liq.v)>0.01)avisos.push({linha:i+1,cod,aviso:'líquido '+liq.v+' ≠ bruto−taxa '+esp});}
-      reservas.push({codigo:cod,hospede:g(l,'Hóspede').trim(),moeda,entrada:ent.v,saida:sai.v,noites:+g(l,'Noites')||null,
+      reservas.push({codigo:cod,hospede:g(l,'Hóspede').trim(),moeda,entrada:ent.v,saida:sai.v,noites:+g(l,'Noites')||null,pagamento:dataAirbnb(g(l,'Data')).v,
         dataReserva:dr.v,bruto:bruto.v,taxa:taxa.v,limpeza:limp.v,pet:pet.v,liquido:liq.v});
     }else if(tipo==='Payout'||tipo==='Pagamento'){payouts.push({moeda,valor:numAirbnb(g(l,'Pago')).v,data:(dataAirbnb(g(l,'Disponível por data')).v||dataAirbnb(g(l,'Data')).v)});}
     else if(/Resolu/i.test(tipo)){ajustes.push({tipo,cod,moeda,valor:numAirbnb(g(l,'Ganhos brutos')||g(l,'Valor')).v,data:dataAirbnb(g(l,'Data')).v});}
@@ -112,10 +112,13 @@ PG.importar=pg=>{
     let res;try{res=analisaCsvAirbnb(await f.text());}catch(e){area.replaceChildren(el('p',{class:'imp-erro',text:'Não consegui ler o arquivo.'}));return;}
     if(res.erro){area.replaceChildren(el('p',{class:'imp-erro',text:res.erro}));return;}
     diagnostico(res,null);
-    if(temImp){const bImp=el('button',{type:'button',class:'primario',text:'Confirmar importação ('+res.reservas.filter(r=>r.moeda==='BRL').length+' reservas)'});
+    if(temImp){const rotImp='Confirmar importação ('+res.reservas.filter(r=>r.moeda==='BRL').length+' reservas)',bImp=el('button',{type:'button',class:'primario',text:rotImp});
       bImp.addEventListener('click',async()=>{bImp.disabled=true;bImp.textContent='Gravando…';
-        try{const grav=await window.recantoImportarAirbnb(res.reservas.filter(r=>r.moeda==='BRL'));diagnostico(res,grav);if(typeof atualizaSelo==='function')atualizaSelo();}
-        catch(e){area.append(el('p',{class:'imp-erro',text:'Falha ao gravar. Tente de novo.'}));bImp.disabled=false;bImp.textContent='Confirmar importação';}});
+        try{const grav=await window.recantoImportarAirbnb(res.reservas.filter(r=>r.moeda==='BRL'));
+          // o auth.js recarrega DADOS.reservas; RES é a cópia usada pelas telas, então troca o conteúdo para as outras seções já verem
+          if(Array.isArray(DADOS.reservas))RES.splice(0,RES.length,...DADOS.reservas);
+          diagnostico(res,grav);if(typeof atualizaSelo==='function')atualizaSelo();}
+        catch(e){area.append(el('p',{class:'imp-erro',text:'Falha ao gravar. Tente de novo.'}));bImp.disabled=false;bImp.textContent=rotImp;}});
       area.append(el('div',{class:'imp-acoes'},[bImp]));}
     else area.append(el('p',{class:'suave',text:'A gravação funciona no app com login.'}));
   });
