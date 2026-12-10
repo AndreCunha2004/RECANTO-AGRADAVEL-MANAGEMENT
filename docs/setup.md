@@ -35,6 +35,8 @@ Tarefa agendada do Claude "Backup mensal do Recanto", todo dia 1 às 20:13 (Bras
 
 O site é gerado a partir de fontes de trabalho fora do repositório (`/home/claude/build`: app.js, extra.css, body.html e os scripts `repo.py`/`monta.py`), que também montam o artefato com os dados locais. Risco: se alguém editar os arquivos do repositório direto, a próxima geração sobrescreve. Enquanto isso não muda, a regra é: **o repositório publicado é a referência**; antes de gerar de novo, compare e traga para as fontes qualquer mudança feita direto no repositório.
 
+**Atualização 10/12/2026:** desde 05/12/2026 o desenvolvimento é pelo Claude Code direto no repositório (o repositório é a fonte). O `app.js` foi dividido em `js/`; as fontes antigas em `/home/claude/build` ficaram desatualizadas e **não devem ser usadas para gerar o site** (sobrescreveriam a divisão). O artefato espelho precisa ser refeito a partir do repositório.
+
 ## Validações registradas
 
 | Data | O quê | Resultado |
@@ -44,6 +46,9 @@ O site é gerado a partir de fontes de trabalho fora do repositório (`/home/cla
 | 27/11/2026 | Fluxo de lançamento completo (painel de teste) | Todos os passos ok |
 | 30/11/2026 | `node scripts/verificar.mjs` | Sem erros; teste negativo pegou 7 de 7 problemas plantados |
 | 30/11/2026 | Revisão de segurança só leitura | Relatório privado; 1 médio, 3 baixos, 1 hipótese |
+| 10/12/2026 | Divisão do `app.js` em `js/`: nomes e linhas conferidos; 14 telas comparadas com a versão anterior (Supabase simulado, 1280 e 390 px) | Iguais; console sem erros |
+| 10/12/2026 | Importar com `tests/airbnb-exemplo.csv` (Supabase simulado) | 4 bugs de gravação corrigidos; depois 2 novas, 1 atualizada, 1 recusada, sem duplicar |
+| 10/12/2026 | Adicionais e "Airbnb × reserva por fora" (Supabase simulado, com e sem a tabela `adicionais`) | Lançar, editar, excluir e somar ok; sem a tabela, tudo some sem erro. **Banco real não testado** (migração pendente) |
 
 ## Origem do método
 

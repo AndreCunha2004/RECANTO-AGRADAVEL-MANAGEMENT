@@ -16,6 +16,7 @@ PG.taxas=pg=>{
   btn.addEventListener('click',()=>copiarCsv(btn,area,['mes;bruta;taxa;taxa_efetiva;liquida'].concat(meses.map(m=>{const d=DADOS.meses[m],a=aliq(m);
       return [m,d[0].toFixed(2),r2(d[0]-d[1]).toFixed(2),a==null?'':(a*100).toFixed(2),d[1].toFixed(2)].join(';').replace(/\./g,',');})).join('\n')));
   pg.append(cartao('Tabela mensal',[tabela(['Mês','Bruta','Taxa','Taxa efetiva','Líquida'],linhas,true),area],btn));
+  if(t.aliq!=null)pg.append(cartao('Airbnb × reserva por fora',airbnbXFora(t.aliq)));
 
   const antes=soma(listaMeses('2026-01','2026-06')), depois=soma(listaMeses('2026-07','2026-11'));
   const pico=Math.max(...listaMeses('2026-07','2026-11').map(m=>aliq(m)||0));
@@ -35,3 +36,24 @@ PG.taxas=pg=>{
   pg.append(acord('Impostos cobrados dos hóspedes',[tabela(['Período','Repassado pelo Airbnb'],ANOS.filter(a=>DADOS.anos[a].impostoHospede!=null).map(a=>[DADOS.anos[a].impostoRotulo||DADOS.anos[a].rotulo,brl(DADOS.anos[a].impostoHospede)])),
     el('p',{class:'suave',text:'Cobrado do hóspede e repassado pelo Airbnb às autoridades. Não passa pela conta do anfitrião.'})]));
 };
+// Planejamento: quanto da receita fica com o Airbnb (taxa efetiva real do período) e o que isso significa para a reserva por fora.
+// Valores reais: taxa efetiva e reservas por fora do período. O resto é simulação e vem rotulado como tal.
+function airbnbXFora(aliqPer){
+  const out=[];
+  const fora=reservasNoPeriodo(), totF=r2(fora.reduce((s,c)=>s+c.valor,0)), noitesF=fora.reduce((s,c)=>s+c.noites,0);
+  out.push(tabela(['No período','Valor'],[['Taxa efetiva do Airbnb (real)',pct(aliqPer)],
+    ['Reservas por fora (real)',custoEstado==='pronto'?num(fora.length)+(fora.length?' · '+num(noitesF)+(noitesF===1?' noite':' noites'):''):'carregando…'],
+    ['Recebido por fora (real)',custoEstado==='pronto'?brl(totF):'—']]));
+  if(custoEstado==='pronto'&&fora.length)out.push(el('p',{class:'suave',text:'Simulação: se essas reservas tivessem vindo pelo Airbnb pelo mesmo valor, com a taxa efetiva do período, ficariam '+
+    brl(r2(totF*(1-aliqPer)))+' (cerca de '+brl(r2(totF*aliqPer))+' a menos). É uma estimativa, não um valor recebido.'}));
+  // calculadora: a partir de que valor a reserva por fora rende mais que a mesma estadia pelo Airbnb
+  const inp=el('input',{type:'number',id:'precoAirbnb',min:'0',step:'10',inputmode:'decimal',placeholder:'ex.: 500'});
+  const res=el('p',{class:'suave',role:'status'});
+  const calc=()=>{const p=parseFloat(inp.value);
+    if(!(p>0)){res.textContent='Informe o valor bruto da estadia no Airbnb para ver o mínimo equivalente por fora.';return;}
+    const liq=r2(p*(1-aliqPer));
+    res.textContent='Pelo Airbnb, de '+brl(p)+' ficariam cerca de '+brl(liq)+'. Por fora, qualquer valor acima de '+brl(liq)+' rende mais (desconto de até '+pct(aliqPer)+' para o hóspede). Simulação com a taxa efetiva do período; não inclui custos.';};
+  inp.addEventListener('input',calc);calc();
+  out.push(el('label',{for:'precoAirbnb',class:'suave',style:'display:flex;flex-direction:column;gap:4px;margin-top:8px'},[document.createTextNode('Valor bruto da estadia no Airbnb (R$)'),inp]),res);
+  return out;
+}
