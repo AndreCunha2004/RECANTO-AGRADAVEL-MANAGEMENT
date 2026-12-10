@@ -6,7 +6,7 @@
 GitHub Pages (público, sem dados)          Supabase (projeto bvralcbsvnzioqdqlxwd)
 index.html  tema.js  config.js             Auth (senha ou link por e-mail; cadastro público desligado)
 auth.js ──── login, carga, ponte de dados ─► Postgres com RLS (só os 3 e-mails de usuarios_permitidos)
-app.js  ──── telas, gráficos, lançamentos   Storage: bucket privado "anexos"
+js/     ──── telas, gráficos, lançamentos   Storage: bucket privado "anexos"
 estilo.css   sw.js (avisos no celular)      Edge Functions: avisos, calendario
 manifest.json  icones/  vendor/            pg_cron: avisos-diarios, calendario-airbnb
 ```
@@ -19,13 +19,13 @@ manifest.json  icones/  vendor/            pg_cron: avisos-diarios, calendario-a
 | `tema.js` | Aplica claro/escuro antes do CSS (evita piscar) |
 | `config.js` | URL do Supabase e chave pública |
 | `auth.js` | Login, leitura das tabelas, monta `window.DADOS`, ponte `window.claude` (db e anexos), preferências, avisos (Web Push), sincronizar calendário |
-| `app.js` | Seções (`SECOES`, `PG.*`), gráficos (Chart.js), lançamento (`abreLancamento`), calendário, notificações do sino |
+| `js/*.js` | Painel em scripts clássicos que dividem o escopo global, carregados por `auth.js` (lista `SCRIPTS_APP`) nesta ordem: `base` (utilitários, componentes, gráficos), `estado` (`SECOES`, `PG`, reservas e custos), `lancamento` (`abreLancamento`), `notificacoes` (sino e preferências), `telas/<id>.js` (uma por seção, preenche `PG[id]`), `inicio-arrastar`, `navegacao` (por último: monta o menu e desenha a primeira tela) |
 | `estilo.css` | Tokens de cor (claro e `[data-esquema=escuro]`) e componentes |
 | `sw.js` | Recebe push e abre a tela certa; não guarda cache |
 | `supabase/schema.sql` | Histórico do banco (sem dados) |
 | `supabase/functions/*` | Código das Edge Functions publicadas |
 
-A ponte `window.claude` existe para o mesmo `app.js` rodar no site (Supabase) e no artefato do Claude (banco do próprio artefato).
+A ponte `window.claude` existe para o mesmo painel (`js/`) rodar no site (Supabase) e no artefato do Claude (banco do próprio artefato).
 
 ## Dados
 
@@ -42,7 +42,7 @@ A ponte `window.claude` existe para o mesmo `app.js` rodar no site (Supabase) e 
 
 ## Decisões
 
-- **Sem build e sem framework:** um arquivo de app em JS puro, servido como está. Simples de publicar no GitHub Pages; custo: `app.js` grande (ver `docs/quality.md`).
+- **Sem build e sem framework:** JS puro em `js/`, servido como está, sem módulos ES. A ordem de carga fica em `SCRIPTS_APP` no `auth.js`: arquivo novo em `js/` precisa entrar nessa lista. Simples de publicar no GitHub Pages.
 - **Ganhos e taxas só com dados do Airbnb;** reservas por fora entram em Início, Reservas, Calendário, ocupação do mês e avisos.
 - **Ocupação do calendário** desconta os dias bloqueados, como o Airbnb.
 - **Avisos:** a Edge Function `avisos` gera as chaves VAPID no servidor; o `pg_cron` chama às 8h07 de Brasília com um segredo lido do banco.

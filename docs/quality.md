@@ -12,7 +12,7 @@ Não disponíveis neste repositório: lint, testes unitários e testes de interf
 
 ## Regras de base
 
-- Tamanho: 350 linhas por arquivo é a referência do toolkit. `app.js` (~1.150) e `estilo.css` (~525) passam disso e aparecem como aviso. Dividir só com um roteiro próprio e checagens de clique antes e depois.
+- Tamanho: 350 linhas por arquivo é a referência do toolkit. `estilo.css` (~540) passa disso e aparece como aviso. O antigo `app.js` foi dividido em `js/` em 10/12/2026 (checagem mecânica de nomes e linhas + navegação por todas as telas comparada com a versão anterior, com Supabase simulado).
 - Acessibilidade: zero violações do axe-core nas seções, na folha de lançamento e na gaveta, em 390 px e 1366 px, nos temas claro e escuro.
 - Banco: toda tabela com RLS; testar como membro, como outro usuário, como e-mail fora da lista e sem login; desfazer o teste ao final.
 - Números: líquido por mês igual ao relatório do Airbnb após qualquer carga.

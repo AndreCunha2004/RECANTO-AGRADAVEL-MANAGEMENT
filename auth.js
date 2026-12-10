@@ -259,12 +259,19 @@
     return error ? null : data.signedUrl;
   };
 
+  // O painel fica em js/ (scripts clássicos que dividem o escopo global). A ordem importa:
+  // base e estado primeiro, telas no meio, navegacao.js por último (é quem desenha a primeira tela).
+  const SCRIPTS_APP = ['base', 'estado', 'lancamento', 'notificacoes',
+    'telas/inicio', 'telas/visao', 'telas/mes', 'telas/comparativo', 'telas/sazonalidade', 'telas/dinamica',
+    'telas/taxas', 'telas/ocupacao', 'telas/reservas', 'telas/calendario', 'telas/ganhos', 'telas/resultado',
+    'telas/configuracoes', 'telas/importar', 'inicio-arrastar', 'navegacao'];
   function carregaApp() {
-    return new Promise((ok, falha) => {
+    // async=false: baixa em paralelo, mas executa na ordem da lista
+    return Promise.all(SCRIPTS_APP.map(n => new Promise((ok, falha) => {
       const s = document.createElement('script');
-      s.src = 'app.js'; s.onload = ok; s.onerror = falha;
+      s.src = 'js/' + n + '.js'; s.async = false; s.onload = ok; s.onerror = falha;
       document.body.append(s);
-    });
+    })));
   }
 
   async function iniciar() {
