@@ -1,0 +1,8 @@
+Data,Disponível por data,Tipo,Código de Confirmação,Data da reserva,Data de início,Data de término,Noites,Hóspede,Anúncio,Detalhes,Referência,Moeda,Valor,Pago,Taxa de serviço,Taxa de pagamento rápido,Taxa de limpeza,Taxa de animais de estimação,Ganhos brutos,Impostos de ocupação,Ganhos do ano
+10/11/2026,,Reserva,XXTESTE001,09/01/2026,10/10/2026,10/13/2026,3,Fulano Teste,Casa de teste,,,BRL,1014.00,,186.00,,150.00,,1200.00,,
+01/16/2027,,Reserva,XXTESTE003,11/30/2026,01/15/2027,01/19/2027,4,"Souza, Maria (fictícia)",Casa de teste,,,BRL,1601.49,,"398,51",,150.00,80.00,2000.00,,
+11/21/2026,,Reserva,XXTESTE004,10/02/2026,11/20/2026,11/22/2026,2,Hóspede Exemplo,Casa de teste,,,BRL,1000.00,,155.00,,150.00,,1160.00,,
+11/21/2026,11/21/2026,Payout,,,,,,,,Transferência para conta de teste,,BRL,,1000.00,,,,,,,
+11/25/2026,,Ajuste de Resolução,XXTESTE001,,,,,,Casa de teste,Reembolso fictício,,BRL,-120.00,,,,,,,,
+11/26/2026,,Créditos Diversos,,,,,,,,Crédito fictício,,USD,10.00,,,,,,,,
+12/02/2026,,Reserva,XXTESTE006,11/01/2026,2026-12-01,12/05/2026,4,Pessoa Exemplo,Casa de teste,,,BRL,850.00,,150.00,,100.00,,1000.00,,

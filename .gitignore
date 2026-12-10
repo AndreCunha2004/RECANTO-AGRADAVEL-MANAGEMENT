@@ -3,3 +3,5 @@ dados_locais/
 .env.*
 node_modules/
 *.csv
+# exceção: CSV fictício dos testes (sem dados reais; o verificador confere)
+!tests/*.csv
