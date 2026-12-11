@@ -253,3 +253,26 @@ select cron.schedule('calendario-airbnb', '53 */3 * * *', $$
     body := '{"acao":"sincronizar"}'::jsonb,
     timeout_milliseconds := 30000);
 $$);
+
+-- ============================================================
+-- Adicionais (pessoa extra, pet, outro) como receita ligada a uma reserva.
+-- Aplicado em produção em 10/12/2026 (migração adicionais_receita_reserva).
+-- ============================================================
+create table if not exists public.adicionais (
+  id uuid primary key default gen_random_uuid(),
+  reserva_ref text not null check (reserva_ref ~ '^(airbnb|fora):[A-Za-z0-9-]{3,64}$'),
+  data date not null,
+  tipo text not null check (tipo in ('Pessoa extra', 'Pet', 'Outro')),
+  descricao text not null default '' check (char_length(descricao) <= 200),
+  valor numeric not null check (valor > 0),
+  criado_em timestamptz not null default now(),
+  editado_em timestamptz,
+  criado_por uuid default auth.uid()
+);
+alter table public.adicionais enable row level security;
+revoke all on public.adicionais from anon;
+grant select, insert, update, delete on public.adicionais to authenticated;
+create policy membros_tudo on public.adicionais for all to authenticated
+  using ((select privado.eh_membro())) with check ((select privado.eh_membro()));
+create index if not exists adicionais_reserva_ref on public.adicionais (reserva_ref);
+alter publication supabase_realtime add table public.adicionais;
