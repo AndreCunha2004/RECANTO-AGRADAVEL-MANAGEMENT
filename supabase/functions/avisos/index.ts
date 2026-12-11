@@ -57,9 +57,28 @@ async function membro(req: Request) {
   const t = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!t || t.split(".").length !== 3) return null;
   const { data, error } = await db.auth.getUser(t);
-  if (error || !data.user?.email) return null;
+  if (error || !data.user?.email || !data.user.email_confirmed_at) return null;
   const { data: p } = await db.from("usuarios_permitidos").select("email").eq("email", data.user.email.toLowerCase()).maybeSingle();
   return p ? data.user : null;
+}
+// Só envia para aparelhos de quem AINDA é membro (e-mail confirmado e presente em usuarios_permitidos).
+// Antes, quem saía da lista continuava recebendo os avisos (auditoria de 10/12/2026, M1).
+// As inscrições de ex-membros são apagadas aqui, porque eles não conseguem mais apagá-las pelo site.
+async function soDeMembros<T extends { id: string; user_id: string }>(subs: T[]): Promise<T[]> {
+  if (!subs.length) return subs;
+  const { data: lista, error: eLista } = await db.from("usuarios_permitidos").select("email");
+  if (eLista) throw eLista; // sem a lista não dá para decidir: não envia nada
+  const permitidos = new Set((lista || []).map((x) => String(x.email).toLowerCase()));
+  const ok = new Map<string, boolean>();
+  for (const uid of new Set(subs.map((s) => s.user_id))) {
+    const { data, error } = await db.auth.admin.getUserById(uid);
+    if (error) { ok.set(uid, false); continue; } // falha ao consultar: não envia, mas também não apaga
+    const u = data.user;
+    const membro = !!u?.email && !!u.email_confirmed_at && permitidos.has(u.email.toLowerCase());
+    ok.set(uid, membro);
+    if (!membro) await db.from("inscricoes_push").delete().eq("user_id", uid);
+  }
+  return subs.filter((s) => ok.get(s.user_id));
 }
 function iguais(a: string, b: string) {
   if (!a || !b || a.length !== b.length) return false;
@@ -155,7 +174,8 @@ Deno.serve(async (req) => {
       if (!doCron) return json(req, { erro: "só pelo agendamento" }, 403);
       if (corpo.data) return json(req, { erro: "o envio usa sempre a data de hoje" }, 400);
       const avisos = await avisosDe(hoje);
-      const { data: subs } = await db.from("inscricoes_push").select("id,endpoint,p256dh,auth");
+      const { data: todas } = await db.from("inscricoes_push").select("id,user_id,endpoint,p256dh,auth");
+      const subs = await soDeMembros(todas || []);
       if (!avisos.length || !subs?.length) return json(req, { hoje, avisos: avisos.length, aparelhos: subs?.length || 0, enviados: 0 });
       const { data: ja } = await db.from("avisos_enviados").select("chave,inscricao_id").in("chave", avisos.map((a) => a.chave));
       const feito = new Set((ja || []).map((x) => x.chave + "|" + x.inscricao_id));

@@ -32,7 +32,7 @@ async function membro(req: Request) {
   const t = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!t || t.split(".").length !== 3) return false;
   const { data, error } = await db.auth.getUser(t);
-  if (error || !data.user?.email) return false;
+  if (error || !data.user?.email || !data.user.email_confirmed_at) return false;
   const { data: p } = await db.from("usuarios_permitidos").select("email").eq("email", data.user.email.toLowerCase()).maybeSingle();
   return !!p;
 }
